@@ -1,343 +1,308 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:html' as html;
-import 'package:js/js_util.dart' as js_util;
 
 void main() {
-  runApp(const MyApp());
+  runApp(const IMCApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class IMCApp extends StatelessWidget {
+  const IMCApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Contador Inteligente',
+      debugShowCheckedModeBanner: false,
+      title: 'Calculadora de IMC',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        scaffoldBackgroundColor: Colors.lightBlue[100],
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        textTheme: const TextTheme(
+          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          bodyMedium: TextStyle(fontSize: 16),
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          filled: true,
+          fillColor: Color(0xFFF7F9FA),
+          border: OutlineInputBorder(),
+          contentPadding: EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+          ),
+        ),
+        cardTheme: const CardThemeData(
+          elevation: 3,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+          ),
+        ),
       ),
-      home: const MyHomePage(title: 'Contador Inteligente'),
+      home: const HomePage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _count = 0;
-  bool _shown100 = false;
+class _HomePageState extends State<HomePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _pesoController = TextEditingController();
+  final _alturaController = TextEditingController();
 
-  void _setCount(int value) {
-    final clamped = value < 0 ? 0 : value;
-    setState(() {
-      _count = clamped;
-    });
-    _handleMilestones();
+  String? _resultado;
+  String? _classificacao;
+
+  @override
+  void dispose() {
+    _pesoController.dispose();
+    _alturaController.dispose();
+    super.dispose();
   }
 
-  void _inc(int by) => _setCount(_count + by);
-  void _dec(int by) => _setCount(_count - by);
-  void _reset() {
-    _shown100 = false;
-    _setCount(0);
-  }
+  void _calcular() {
+    if (!_formKey.currentState!.validate()) return;
 
-  void _handleMilestones() {
-    if (_count == 100 && !_shown100) {
-      _shown100 = true;
-      _showSpecialMessage();
-    }
-    if (_count == 10 || _count == 50 || _count == 100) {
-      _vibrate();
-      _showMilestoneSnack('Marco atingido: $_count');
-    }
-  }
-
-  void _vibrate() {
     try {
-      if (kIsWeb) {
-        // Usa interop JS para chamar navigator.vibrate no Web
-        js_util.callMethod(html.window.navigator, 'vibrate', [200]);
-      }
-    } catch (_) {
-      // Ignora caso a API não esteja disponível
+      final peso = _parseDouble(_pesoController.text);
+      final altura = _parseDouble(_alturaController.text);
+
+      final imc = calcularIMC(peso, altura);
+      final classe = classificarIMC(imc);
+
+      setState(() {
+        _resultado = imc.toStringAsFixed(2);
+        _classificacao = classe;
+      });
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro: ${e.toString()}')),
+      );
     }
   }
 
-  void _showMilestoneSnack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(milliseconds: 800)),
-    );
+  double _parseDouble(String value) {
+    final normalized = value.trim().replaceAll(',', '.');
+    return double.parse(normalized);
   }
-
-  void _showSpecialMessage() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Parabéns!'),
-        content: const Text('Você atingiu 100 no contador!'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fechar'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Color _valueColor() => _count > 0 ? Colors.green.shade700 : Colors.red.shade600;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
+        title: const Text('Calculadora de IMC'),
         centerTitle: true,
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFE3F2FD),
-              Color(0xFFFFFFFF),
-            ],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Text(
-                '$_count',
-                style: TextStyle(
-                  fontSize: 72,
-                  fontWeight: FontWeight.bold,
-                  color: _valueColor(),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                alignment: WrapAlignment.center,
-                children: [
-                  _FancyButton(
-                    label: '+1',
-                    icon: Icons.add_rounded,
-                    color: const Color(0xFF1976D2),
-                    onTap: () => _inc(1),
-                  ),
-                  _FancyButton(
-                    label: '-1',
-                    icon: Icons.remove_rounded,
-                    color: const Color(0xFFD32F2F),
-                    onTap: () => _dec(1),
-                  ),
-                  _FancyButton(
-                    label: '+5',
-                    icon: Icons.add_rounded,
-                    color: const Color(0xFF7C4DFF),
-                    onTap: () => _inc(5),
-                  ),
-                  _FancyButton(
-                    label: '-5',
-                    icon: Icons.remove_rounded,
-                    color: const Color(0xFFFF7043),
-                    onTap: () => _dec(5),
-                  ),
-                  _FancyButton(
-                    label: 'Reset',
-                    icon: Icons.restart_alt,
-                    color: const Color(0xFF455A64),
-                    onTap: _reset,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class AnimatedActionButton extends StatefulWidget {
-  const AnimatedActionButton({super.key, required this.onPressed, required this.label});
-
-  final VoidCallback onPressed;
-  final String label;
-
-  @override
-  State<AnimatedActionButton> createState() => _AnimatedActionButtonState();
-}
-
-// Botão estilizado e chamativo usado nos controles do contador
-class _FancyButton extends StatefulWidget {
-  const _FancyButton({required this.label, required this.icon, required this.color, required this.onTap});
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  State<_FancyButton> createState() => _FancyButtonState();
-}
-
-class _FancyButtonState extends State<_FancyButton> {
-  bool _hover = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = widget.color;
-    Color _shade(Color c, double amount) {
-      final hsl = HSLColor.fromColor(c);
-      final light = (hsl.lightness + amount).clamp(0.0, 1.0);
-      return hsl.withLightness(light).toColor();
-    }
-
-    final gradient = LinearGradient(
-      colors: [_shade(base, 0.10), _shade(base, -0.06)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _pressed ? 0.98 : (_hover ? 1.03 : 1.0),
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: widget.onTap,
-              borderRadius: BorderRadius.circular(22),
-              splashColor: Colors.white.withOpacity(0.25),
-              highlightColor: Colors.white.withOpacity(0.15),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 120, minHeight: 48),
-                child: Ink(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    gradient: gradient,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(_hover ? 0.26 : 0.18),
-                        blurRadius: _hover ? 16 : 10,
-                        offset: Offset(0, _hover ? 7 : 4),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.25),
-                          shape: BoxShape.circle,
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.monitor_weight, color: scheme.primary),
+                                const SizedBox(width: 8),
+                                Text('Dados', style: Theme.of(context).textTheme.titleLarge),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            const Text('Informe seu peso e altura (em metros).'),
+                            const SizedBox(height: 16),
+                            Form(
+                              key: _formKey,
+                              child: Column(
+                                children: [
+                                  TextFormField(
+                                    controller: _pesoController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Peso',
+                                      hintText: 'Ex.: 72,5',
+                                      prefixIcon: Icon(Icons.scale),
+                                      suffixText: 'kg',
+                                    ),
+                                    validator: (value) {
+                                      if (value == null || value.trim().isEmpty) {
+                                        return 'Informe o peso';
+                                      }
+                                      final v = double.tryParse(value.trim().replaceAll(',', '.'));
+                                      if (v == null) return 'Peso inválido';
+                                      if (v <= 0) return 'Peso deve ser maior que 0';
+                                      if (v > 500) return 'Peso fora de faixa razoável';
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _alturaController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Altura',
+                                      hintText: 'Ex.: 1,75',
+                                      prefixIcon: Icon(Icons.height),
+                                      suffixText: 'm',
+                                    ),
+                                    validator: (value) {
+                                      if (value == null || value.trim().isEmpty) {
+                                        return 'Informe a altura';
+                                      }
+                                      final v = double.tryParse(value.trim().replaceAll(',', '.'));
+                                      if (v == null) return 'Altura inválida';
+                                      if (v <= 0) return 'Altura deve ser maior que 0';
+                                      if (v < 0.5 || v > 2.8) return 'Altura fora de faixa razoável';
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: ElevatedButton.icon(
+                                          icon: const Icon(Icons.calculate),
+                                          label: const Text('Calcular IMC'),
+                                          onPressed: _calcular,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          icon: const Icon(Icons.refresh),
+                                          label: const Text('Limpar'),
+                                          onPressed: () {
+                                            setState(() {
+                                              _pesoController.clear();
+                                              _alturaController.clear();
+                                              _resultado = null;
+                                              _classificacao = null;
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Icon(widget.icon, size: 16, color: Colors.white),
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        widget.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                          letterSpacing: 0.2,
-                        ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (_resultado != null && _classificacao != null)
+                      _ResultSection(
+                        resultado: _resultado!,
+                        classificacao: _classificacao!,
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class _AnimatedActionButtonState extends State<AnimatedActionButton> {
-  bool _hovering = false;
-  bool _pressed = false;
+class _ResultSection extends StatelessWidget {
+  final String resultado;
+  final String classificacao;
+  const _ResultSection({required this.resultado, required this.classificacao});
+
+  Color _classColor(BuildContext context) {
+    switch (classificacao) {
+      case 'Abaixo do peso':
+        return Colors.blueGrey;
+      case 'Normal':
+        return Colors.green;
+      case 'Sobrepeso':
+        return Colors.orange;
+      default:
+        return Colors.red;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTapUp: (_) => setState(() => _pressed = false),
-        child: AnimatedScale(
-          scale: _pressed ? 0.97 : (_hovering ? 1.03 : 1.0),
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF64B5F6), Color(0xFF1976D2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(_hovering ? 0.20 : 0.12),
-                  blurRadius: _hovering ? 16 : 10,
-                  offset: Offset(0, _hovering ? 6 : 4),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Icon(Icons.auto_awesome, color: Colors.white.withOpacity(0.95)),
+                Icon(Icons.insights, color: scheme.primary),
                 const SizedBox(width: 8),
-                Text(
-                  widget.label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                  ),
+                Text('Resultado', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text('Seu IMC: $resultado',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(
+                  label: Text('Classificação: $classificacao'),
+                  backgroundColor: _classColor(context).withOpacity(0.15),
+                  side: BorderSide(color: _classColor(context)),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 12),
+            const Text(
+              'IMC é apenas um indicador. Consulte um profissional para avaliação completa.',
+            ),
+          ],
         ),
       ),
     );
   }
+}
+// Funções principais do exercício
+double calcularIMC(double peso, double altura) {
+  if (peso <= 0 || altura <= 0) {
+    throw ArgumentError('Valores inválidos: peso e altura devem ser > 0');
+  }
+  final imc = peso / (altura * altura);
+  return imc; // Formatação é feita na UI (toStringAsFixed)
+}
+
+String classificarIMC(double imc) {
+  if (imc < 18.5) return 'Abaixo do peso';
+  if (imc < 25) return 'Normal';
+  if (imc < 30) return 'Sobrepeso';
+  return 'Obesidade';
 }
